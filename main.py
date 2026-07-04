@@ -45,10 +45,10 @@ def cmd_list_tracks(args):
 def cmd_find_playlists(args):
     client = SpotifyClient()
     playlists = client.search_playlists(args.query, limit=args.limit)
-    for p in playlists:
+    for rank, p in enumerate(playlists, start=1):
         summary = summarize_playlist(p)
-        print(f"- {summary['name']} (owner: {summary['owner']}, "
-              f"followers: {summary['follower_count']})")
+        print(f"- #{rank}  {summary['name']} (owner: {summary['owner']}, "
+              f"tracks: {summary['track_count']})")
         print(f"    {summary['description']}")
         print(f"    {summary['url']}  [id: {summary['id']}]")
 
@@ -69,10 +69,10 @@ def cmd_import_playlists(args):
         return
 
     added = 0
-    for p in playlists:
+    for rank, p in enumerate(playlists, start=1):
         summary = summarize_playlist(p)
-        print(f"\n{summary['name']}  (owner: {summary['owner']}, "
-              f"followers: {summary['follower_count']})")
+        print(f"\n#{rank}  {summary['name']}  (owner: {summary['owner']}, "
+              f"tracks: {summary['track_count']})")
         print(f"  {summary['description'] or '(no description)'}")
         print(f"  {summary['url']}")
 
@@ -94,6 +94,8 @@ def cmd_import_playlists(args):
             method=None,
             spotify_playlist_id=summary["id"],
             follower_count=summary["follower_count"],
+            track_count=summary["track_count"],
+            search_rank=rank,
             accepts_cold_pitches=True,
             notes=f"Imported via search '{args.query}'. {summary['description'] or ''}".strip(),
         )
@@ -123,7 +125,13 @@ def cmd_add_curator(args):
 def cmd_list_curators(args):
     curators = list_curators(genre_filter=args.genre)
     for c in curators:
-        print(f"[{c['id']}] {c['name']} ({c['platform']}) -- genres: {c['genres']}")
+        proxy = []
+        if c.get("track_count") is not None:
+            proxy.append(f"tracks: {c['track_count']}")
+        if c.get("search_rank") is not None:
+            proxy.append(f"found at rank #{c['search_rank']}")
+        proxy_str = f" [{', '.join(proxy)}]" if proxy else ""
+        print(f"[{c['id']}] {c['name']} ({c['platform']}) -- genres: {c['genres']}{proxy_str}")
 
 
 def cmd_match(args):

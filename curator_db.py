@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS curators (
     contact TEXT,                        -- email or submission URL
     method TEXT,                         -- 'email', 'submithub', 'groover', 'form'
     spotify_playlist_id TEXT,            -- optional, if platform == 'playlist'
-    follower_count INTEGER,
+    follower_count INTEGER,              -- almost always NULL -- Spotify's API doesn't reliably expose this
+    track_count INTEGER,                 -- rough free proxy for playlist size/activity
+    search_rank INTEGER,                 -- position in Spotify search results when found, if any
     accepts_cold_pitches INTEGER DEFAULT 1,  -- 0 if they've said "no unsolicited"
     notes TEXT,
     created_at TEXT NOT NULL
@@ -36,26 +38,41 @@ CREATE TABLE IF NOT EXISTS outreach_log (
 );
 """
 
+# Columns added after the initial release -- applied via ALTER TABLE for
+# anyone with an existing curators.db, since CREATE TABLE IF NOT EXISTS
+# won't add columns to a table that already exists.
+_MIGRATIONS = [
+    "ALTER TABLE curators ADD COLUMN track_count INTEGER",
+    "ALTER TABLE curators ADD COLUMN search_rank INTEGER",
+]
+
 
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    for migration in _MIGRATIONS:
+        try:
+            conn.execute(migration)
+            conn.commit()
+        except sqlite3.OperationalError:
+            pass  # column already exists
     return conn
 
 
 def add_curator(name: str, platform: str, genres: list, contact: str = None,
                  method: str = None, spotify_playlist_id: str = None,
-                 follower_count: int = None, accepts_cold_pitches: bool = True,
+                 follower_count: int = None, track_count: int = None,
+                 search_rank: int = None, accepts_cold_pitches: bool = True,
                  notes: str = None) -> int:
     conn = get_connection()
     cur = conn.execute(
         """INSERT INTO curators
            (name, platform, genres, contact, method, spotify_playlist_id,
-            follower_count, accepts_cold_pitches, notes, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            follower_count, track_count, search_rank, accepts_cold_pitches, notes, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (name, platform, ",".join(genres), contact, method, spotify_playlist_id,
-         follower_count, int(accepts_cold_pitches), notes,
+         follower_count, track_count, search_rank, int(accepts_cold_pitches), notes,
          datetime.now(timezone.utc).isoformat()),
     )
     conn.commit()

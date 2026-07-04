@@ -146,13 +146,22 @@ class SpotifyClient:
 
 
 def summarize_playlist(playlist: dict) -> dict:
-    """Pull the fields useful for a curator DB entry out of a raw playlist object."""
+    """
+    Pull the fields useful for a curator DB entry out of a raw playlist
+    object. Note: `follower_count` is included for completeness but Spotify's
+    Web API has returned null for playlist follower counts since at least
+    2017 (a long-standing, never-fixed limitation, not specific to any app
+    mode) -- don't expect a real number here. `track_count` and search rank
+    position are rough free proxies for a playlist's size/activity when you
+    don't have a paid tool like Chartmetric to get real follower data.
+    """
     owner = playlist.get("owner", {}) or {}
     return {
         "name": playlist.get("name"),
         "description": playlist.get("description"),
         "owner": owner.get("display_name") or owner.get("id"),
         "follower_count": (playlist.get("followers") or {}).get("total"),
+        "track_count": (playlist.get("tracks") or {}).get("total"),
         "url": (playlist.get("external_urls") or {}).get("spotify"),
         "id": playlist.get("id"),
     }
